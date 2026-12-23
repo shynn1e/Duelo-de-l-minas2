@@ -897,11 +897,14 @@ stats();p1.hp=hp=p1.max;veste();requestAnimationFrame(q);if(nova)setTimeout(()=>
 window.salaP2P={join:(nome,criar,caiu)=>new Promise((ok,falha)=>{
 const ID='duelo3d-'+nome;let peer,fn=()=>{},vivo=true;
 const sala=(presence,fim)=>({presence:async d=>presence(d),onPeers:f=>{fn=f},leave:()=>{vivo=false;fim&&fim();peer.destroy()}});
-const hospeda=()=>{peer=new Peer(ID);const g=new Map();
-peer.on('open',()=>ok(sala(d=>{const agora=Date.now();for(const[k,v]of g)if(agora-v.t>6000){v.c.close();g.delete(k)}
-const todos=[...g].filter(([,v])=>v.d).map(([k,v])=>({peer:k,presence:v.d}));fn({peers:todos});
-const lista=[{peer:ID,presence:d},...todos];for(const v of g.values())if(v.c.open)v.c.send(lista)})));
-peer.on('connection',c=>{if(g.size>=11)return c.close();c.on('data',d=>{if(d&&typeof d=='object')g.set(c.peer,{c,d,t:Date.now()})});c.on('close',()=>g.delete(c.peer))});
+const hospeda=()=>{peer=new Peer(ID);const g=new Map();let meu=null,ultimo=0;
+// repassa assim que chega dado de alguém, mesmo se o relógio do dono estiver lento (tela em segundo plano)
+const repassa=()=>{const agora=Date.now();if(agora-ultimo<60)return;ultimo=agora;
+for(const[k,v]of g)if(agora-v.t>120000){v.c.close();g.delete(k)}
+const todos=[...g].filter(([,v])=>v.d&&agora-v.t<15000).map(([k,v])=>({peer:k,presence:v.d}));fn({peers:todos});
+if(!meu)return;const lista=[{peer:ID,presence:meu},...todos];for(const v of g.values())if(v.c.open)v.c.send(lista)};
+peer.on('open',()=>ok(sala(d=>{meu=d;repassa()})));
+peer.on('connection',c=>{if(g.size>=11)return c.close();c.on('data',d=>{if(d&&typeof d=='object'){g.set(c.peer,{c,d,t:Date.now()});repassa()}});c.on('close',()=>g.delete(c.peer))});
 peer.on('error',e=>{if(e.type=='unavailable-id'&&nome=='publico'){peer.destroy();entra()}else falha(e)});
 peer.on('disconnected',()=>{if(vivo&&!peer.destroyed)peer.reconnect()})};
 const entra=()=>{peer=new Peer();const prazo=setTimeout(()=>{peer.destroy();falha(new Error('tempo'))},15000);
